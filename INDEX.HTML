@@ -1,0 +1,163 @@
+﻿<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>perdón linda</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            background-color: #000000;
+            overflow: hidden;
+            touch-action: none;
+            font-family: 'Arial Black', sans-serif;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+        }
+    </style>
+</head>
+<body>
+
+    <canvas id="c"></canvas>
+
+    <script>
+        const canvas = document.getElementById('c');
+        const ctx = canvas.getContext('2d');
+
+        let w, h, scale;
+
+        // Seguro para evitar pantallas negras al cargar
+        function resize() {
+            w = canvas.width = window.innerWidth || 300;
+            h = canvas.height = window.innerHeight || 500;
+            scale = Math.min(w, h) * 0.025;
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        const words = ["I", "LOVE", "YOU"];
+        const total = 60;
+        const speed = 0.0015;
+        let globalOffset = 0;
+
+        let rotX = 0;
+        let rotY = 0;
+
+        let isDragging = false;
+        let prevX = 0, prevY = 0;
+
+        canvas.addEventListener('touchstart', (e) => {
+            isDragging = true;
+            prevX = e.touches[0].clientX;
+            prevY = e.touches[0].clientY;
+        });
+        canvas.addEventListener('touchmove', (e) => {
+            if (isDragging) {
+                let dx = e.touches[0].clientX - prevX;
+                let dy = e.touches[0].clientY - prevY;
+                rotY += dx * 0.008;
+                rotX -= dy * 0.008;
+                prevX = e.touches[0].clientX;
+                prevY = e.touches[0].clientY;
+            }
+        });
+        canvas.addEventListener('touchend', () => isDragging = false);
+
+        function loop() {
+            ctx.fillStyle = "#000000";
+            ctx.fillRect(0, 0, w, h);
+
+            globalOffset += speed;
+
+            let renderList = [];
+
+            // 1. Calculamos las letras del corazón (El código original que sí te funcionó)
+            for (let i = 0; i < total; i++) {
+                let t = (i / total) * Math.PI * 2 + globalOffset;
+
+                let hx = 16 * Math.pow(Math.sin(t), 3);
+                let hy = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
+                let hz = Math.sin(t * 3) * 3;
+
+                let x3d = hx * scale;
+                let y3d = hy * scale;
+                let z3d = hz * scale;
+
+                let x1 = x3d * Math.cos(rotY) - z3d * Math.sin(rotY);
+                let z1 = x3d * Math.sin(rotY) + z3d * Math.cos(rotY);
+
+                let y2 = y3d * Math.cos(rotX) - z1 * Math.sin(rotX);
+                let z2 = y3d * Math.sin(rotX) + z1 * Math.cos(rotX);
+
+                let perspective = 400;
+                let dist = 300;
+
+                let denominator = perspective + z2 + dist;
+                if (denominator < 1) denominator = 1;
+
+                let pScale = perspective / denominator;
+
+                renderList.push({
+                    text: words[i % 3],
+                    x: w / 2 + x1 * pScale * 1.5,
+                    y: h / 2 + y2 * pScale * 1.5,
+                    z: z2,
+                    size: Math.max(18, 45 * pScale),
+                    alpha: Math.min(1, Math.max(0.2, (z2 + 150) / 300)),
+                    isCenter: false
+                });
+            }
+
+            // 2. Insertamos a Sherlin de forma estática y segura
+            renderList.push({
+                text: "Sherlin",
+                x: w / 2,
+                y: h / 2 - (scale * 2.5), // Ajuste leve hacia arriba para el centro del corazón
+                z: 0, // En el medio de la profundidad
+                size: Math.max(35, scale * 4.5), // Tamaño fijo asegurado
+                alpha: 1,
+                isCenter: true
+            });
+
+            // Ordenamos todo de atrás hacia adelante
+            renderList.sort((a, b) => b.z - a.z);
+
+            // 3. Dibujamos
+            for (let i = 0; i < renderList.length; i++) {
+                let pt = renderList[i];
+                ctx.save();
+                ctx.translate(pt.x, pt.y);
+                ctx.font = `900 ${pt.size}px 'Arial Black', sans-serif`;
+
+                if (pt.isCenter) {
+                    ctx.fillStyle = "#ffffff";
+                    ctx.shadowBlur = 15;
+                    ctx.shadowColor = "#ff1493";
+                } else {
+                    ctx.fillStyle = `rgba(255, 30, 90, ${pt.alpha})`;
+                    if (pt.z < 0) {
+                        ctx.shadowBlur = 8;
+                        ctx.shadowColor = "rgba(255, 30, 90, 0.9)";
+                    }
+                }
+
+                ctx.textAlign = "center";
+                ctx.textBaseline = "middle";
+                ctx.fillText(pt.text, 0, 0);
+                ctx.restore();
+            }
+
+            requestAnimationFrame(loop);
+        }
+
+        loop();
+    </script>
+</body>
+</html>
